@@ -1,0 +1,60 @@
+services:
+  api-gateway:
+    build: .
+    command: ["python", "service.py", "gateway"]
+    environment:
+      SERVICE_NAME: api-gateway
+      PORT: "8000"
+      DB_PATH: /data/telemetry.sqlite3
+      CONTROL_DB_PATH: /state/control.sqlite3
+      ORDERS_URL: http://orders:8001
+    ports:
+      - "8000:8000"
+    volumes:
+      - telemetry:/data
+      - fault-state:/state
+    depends_on:
+      - orders
+
+  orders:
+    build: .
+    command: ["python", "service.py", "orders"]
+    environment:
+      SERVICE_NAME: orders
+      PORT: "8001"
+      DB_PATH: /data/telemetry.sqlite3
+      CONTROL_DB_PATH: /state/control.sqlite3
+      PAYMENTS_URL: http://payments:8002
+    volumes:
+      - telemetry:/data
+      - fault-state:/state
+    depends_on:
+      - payments
+
+  payments:
+    build: .
+    command: ["python", "service.py", "payments"]
+    environment:
+      SERVICE_NAME: payments
+      PORT: "8002"
+      DB_PATH: /data/telemetry.sqlite3
+      CONTROL_DB_PATH: /state/control.sqlite3
+    volumes:
+      - telemetry:/data
+      - fault-state:/state
+
+  control:
+    build: .
+    profiles: ["tools"]
+    entrypoint: ["python", "fault_control.py"]
+    environment:
+      CONTROL_DB_PATH: /state/control.sqlite3
+      DB_PATH: /data/telemetry.sqlite3
+      ORDERS_URL: http://orders:8001
+    volumes:
+      - telemetry:/data
+      - fault-state:/state
+
+volumes:
+  telemetry:
+  fault-state:
